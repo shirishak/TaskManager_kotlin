@@ -1,5 +1,6 @@
 package com.shirisha.taskscheduler.presentation.ui_screens
 
+import com.shirisha.taskscheduler.data.local.TaskData
 import com.shirisha.taskscheduler.presentation.viewmodel.TaskViewModel
 import android.util.Log
 import android.widget.Toast
@@ -51,6 +52,7 @@ fun TaskScreen(
     val context = LocalContext.current
     val _tasks by viewModel.tasks.collectAsStateWithLifecycle()
     var showDialog by remember { mutableStateOf(false) }
+    var taskToEdit by remember { mutableStateOf<TaskData?>(null) }
 
     Scaffold(
 
@@ -68,9 +70,9 @@ fun TaskScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = {  showDialog = true
-               //  Toast.makeText(context,"clicked", Toast.LENGTH_SHORT).show()
-
+                onClick = {
+                    taskToEdit = null
+                    showDialog = true
                 }
             ) {
                 Icon(
@@ -121,12 +123,21 @@ fun TaskScreen(
                                 modifier = Modifier.weight(0.6f),
                             )
                             Button(
-                                modifier = Modifier.weight(0.4f),
+                                modifier = Modifier.weight(0.2f),
                                 onClick = {
                                     viewModel.deleteTask(task)
 
                                 }) {
-                                Text("Remove")
+                                Text("D")
+                            }
+                            Spacer(modifier = Modifier.weight(0.01f))
+                            Button(
+                                modifier = Modifier.weight(0.2f),
+                                onClick = {
+                                    taskToEdit = task
+                                    showDialog = true
+                                }) {
+                                Text("U")
                             }
                         }
                         Spacer(modifier = Modifier.fillMaxWidth())
@@ -137,27 +148,41 @@ fun TaskScreen(
 
         if (showDialog) {
             AddTaskDialog(
-                onDismiss = { showDialog = false },
+                taskToEdit = taskToEdit,
+                onDismiss = {
+                    showDialog = false
+                    taskToEdit = null
+                },
                 onConfirm = { name, description ->
-                    viewModel.addTask(name, description)
+                    if (taskToEdit == null) {
+                        viewModel.addTask(name, description)
+                    } else {
+                        viewModel.updateTask(
+                            taskToEdit!!.copy(
+                                taskName = name,
+                                description = description
+                            )
+                        )
+                    }
+                    taskToEdit = null
                 }
             )
         }
     }
-
 }
 
 @Composable
 fun AddTaskDialog(
+    taskToEdit: TaskData? = null,
     onDismiss: () -> Unit,
     onConfirm: (name: String, description: String) -> Unit
 ) {
-    var taskName by remember { mutableStateOf("") }
-    var taskDescription by remember { mutableStateOf("") }
+    var taskName by remember { mutableStateOf(taskToEdit?.taskName ?: "") }
+    var taskDescription by remember { mutableStateOf(taskToEdit?.description ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = "Add New Task") },
+        title = { Text(text = if (taskToEdit == null) "Add New Task" else "Update Task") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -187,7 +212,7 @@ fun AddTaskDialog(
                 },
                 enabled = taskName.isNotBlank() // Prevents saving empty tasks
             ) {
-                Text("Add")
+                Text(if (taskToEdit == null) "Add" else "Update")
             }
         },
         dismissButton = {
